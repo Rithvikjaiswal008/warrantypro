@@ -1,0 +1,17 @@
+{
+  "name": "WarrantyPro",
+  "short_name": "WarrantyPro",
+  "description": "Keep receipts together, check warranty dates and get a reminder before coverage ends.",
+  "start_url": "/app",
+  "display": "standalone",
+  "background_color": "#F5F7FB",
+  "theme_color": "#102440",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

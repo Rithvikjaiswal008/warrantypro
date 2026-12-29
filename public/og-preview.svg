@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" fill="none">
+  <rect width="1200" height="630" fill="#102440"/>
+  <rect x="80" y="96" width="96" height="96" rx="22" fill="#1D4ED8"/>
+  <path d="M128 112L156 123V145C156 162 144 174 128 179C112 174 100 162 100 145V123L128 112Z" fill="#FFFFFF" fill-opacity="0.16"/>
+  <path d="M114 128H132L142 138V163L136 159L128 163L120 159L114 163V128Z" fill="#FFFFFF"/>
+  <path d="M132 128V138H142" fill="#BFDBFE"/>
+  <text x="80" y="280" fill="#FFFFFF" font-family="Inter, -apple-system, sans-serif" font-size="68" font-weight="700">WarrantyPro</text>
+  <text x="80" y="356" fill="#DBEAFE" font-family="Inter, -apple-system, sans-serif" font-size="40" font-weight="600">Find your invoice before you need a repair.</text>
+  <text x="80" y="424" fill="#93C5FD" font-family="Inter, -apple-system, sans-serif" font-size="26">Keep receipts together, check warranty dates and get a reminder before coverage ends.</text>
+</svg>
