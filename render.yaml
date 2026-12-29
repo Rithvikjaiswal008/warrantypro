@@ -22,3 +22,11 @@ services:
         value: "false"
       - key: ENABLE_DEMO_ACCOUNT
         value: "true"
+      - key: PARTNERS_ENABLED
+        value: "true"
+      - key: PARTNER_SANDBOX_MODE
+        value: "true"
+      - key: COMMUNITY_ENABLED
+        value: "true"
+      - key: SUPPORT_CONTACT_EMAIL
+        value: support@warrantypro.local

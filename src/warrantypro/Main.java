@@ -60,7 +60,7 @@ public final class Main {
     private static void seedDemoFixtures(SqliteDb db, AuthService auth, VaultService vault, SupportService support, AppConfig config, boolean makeOperator) {
         String demoEmail = "demo@warrantypro.local";
         String demoPass = "DemoVault!2026";
-        Map<String, Object> res = auth.signup(demoEmail, demoPass, "Ananya Rao", "IN", "Asia/Kolkata");
+        Map<String, Object> res = auth.signup(demoEmail, demoPass, "Rithvik", "IN", "Asia/Kolkata");
         String userId;
         AuthService.SessionContext ctx;
         if (!Json.boolVal(res, "ok", false)) {
@@ -69,7 +69,7 @@ public final class Main {
             if (existing == null) return;
             userId = String.valueOf(existing.get("id"));
             db.exec("DELETE FROM profiles WHERE id=" + SqliteDb.sqlText(userId) + ";");
-            res = auth.signup(demoEmail, demoPass, "Ananya Rao", "IN", "Asia/Kolkata");
+            res = auth.signup(demoEmail, demoPass, "Rithvik", "IN", "Asia/Kolkata");
         }
         ctx = auth.resolveSession(String.valueOf(res.get("sessionToken")));
         userId = ctx.userId();
