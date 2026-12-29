@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: warrantypro
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: AI_ENABLED
+        value: "false"
+      - key: EMAIL_ENABLED
+        value: "false"

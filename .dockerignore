@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+data
+build
+screenshots
+*.db
+*.db-wal
+*.db-shm
+*.log
+.DS_Store

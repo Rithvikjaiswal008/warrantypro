@@ -7,6 +7,7 @@ import java.util.*;
 public final class AppConfig {
     public final String appEnv;
     public final String appBaseUrl;
+    public final String host;
     public final int port;
     public final String defaultRegion;
     public final String defaultLocale;
@@ -76,6 +77,7 @@ public final class AppConfig {
 
     private AppConfig(Map<String, String> env) {
         this.appEnv = get(env, "APP_ENV", "development");
+        this.host = get(env, "HOST", "production".equalsIgnoreCase(appEnv) ? "0.0.0.0" : "127.0.0.1");
         this.port = getInt(env, "PORT", 8080);
         this.appBaseUrl = trimSlash(get(env, "APP_BASE_URL", "http://localhost:" + port));
         this.defaultRegion = get(env, "DEFAULT_REGION", "IN");

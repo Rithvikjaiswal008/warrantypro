@@ -48,7 +48,7 @@ public final class HttpServerApp {
     }
 
     public void start() throws IOException {
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", config.port), 0);
+        server = HttpServer.create(new InetSocketAddress(config.host, config.port), 0);
         server.setExecutor(Executors.newFixedThreadPool(16));
         server.createContext("/", this::handleRequest);
         server.start();
@@ -65,7 +65,7 @@ public final class HttpServerApp {
             }
         }, 5, poll, TimeUnit.SECONDS);
 
-        System.out.println("WarrantyPro listening on http://127.0.0.1:" + server.getAddress().getPort()
+        System.out.println("WarrantyPro listening on http://" + config.host + ":" + server.getAddress().getPort()
                 + " (env=" + config.appEnv + ", tz=" + config.defaultTimezone
                 + ", ai=" + llm.isConfigured() + ", email=" + email.isConfigured()
                 + ", tesseract=" + config.isTesseractAvailable() + ")");
