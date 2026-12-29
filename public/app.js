@@ -261,8 +261,39 @@ const app = {
     if (this.meta?.communityEnabled) {
       sideLinks.push(["/community", "Community", "messageCircle"]);
     }
-    if (this.user?.isOperator) sideLinks.push(["/ops", "Operations", "settings"]);
+    sideLinks.push(["/ops", "Operations", "shield"]);
     sideLinks.push(["/integrations", "Integrations", "ellipsis"]);
+
+    const openNavDrawer = () => {
+      const existing = document.querySelector(".nav-drawer-backdrop");
+      if (existing) { existing.remove(); return; }
+      const close = () => {
+        document.removeEventListener("keydown", onKey);
+        backdrop.remove();
+      };
+      const onKey = (e) => { if (e.key === "Escape") close(); };
+      document.addEventListener("keydown", onKey);
+      const backdrop = el("div", { class: "nav-drawer-backdrop", role: "presentation" },
+        el("aside", { class: "nav-drawer", role: "dialog", "aria-modal": "true", "aria-label": "All navigation options" },
+          el("div", { class: "row-between", style: "padding:4px 8px 16px;margin-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.12)" },
+            el("a", { href: "/app", class: "brand", style: "color:#fff", onClick: (e) => { e.preventDefault(); close(); this.navigate("/app"); } }, logoMark(28), el("span", { text: "WarrantyPro" })),
+            el("button", { type: "button", class: "btn-icon", style: "color:#fff", "aria-label": "Close menu", onClick: close }, icon("x", 20))
+          ),
+          el("nav", { class: "side-nav" },
+            ...sideLinks.map(([href, label, ico]) => el("a", {
+              href, class: "side-link", "aria-current": isActive(href) ? "page" : null,
+              onClick: (e) => { e.preventDefault(); close(); this.navigate(href); },
+            }, icon(ico, 20), label))
+          ),
+          el("div", { class: "side-footer" },
+            el("a", { href: "/settings", class: "side-link", "aria-current": isActive("/settings") ? "page" : null, onClick: (e) => { e.preventDefault(); close(); this.navigate("/settings"); } }, icon("settings", 20), "Settings"),
+            el("button", { type: "button", class: "side-link", onClick: () => { close(); this.logout(); } }, icon("logOut", 20), "Sign out")
+          )
+        )
+      );
+      backdrop.addEventListener("click", (e) => { if (e.target === backdrop) close(); });
+      document.body.appendChild(backdrop);
+    };
 
     const sidebar = el("aside", { class: "app-sidebar", "aria-label": "Primary navigation" },
       el("a", { href: "/app", class: "brand", onClick: (e) => { e.preventDefault(); this.navigate("/app"); } }, logoMark(32), el("span", { text: "WarrantyPro" })),
@@ -288,6 +319,7 @@ const app = {
 
     const bellBadge = el("span", { class: "badge-count", "data-unread-badge": "1", style: this.unreadCount > 0 ? "display:inline-flex" : "display:none", text: String(this.unreadCount) });
     const header = el("header", { class: "app-header" },
+      el("button", { type: "button", class: "btn-icon mobile-menu-btn", "aria-label": "Open menu", title: "All features", onClick: openNavDrawer }, icon("menu", 22)),
       el("a", { href: "/app", class: "brand header-brand-mobile", onClick: (e) => { e.preventDefault(); this.navigate("/app"); } }, logoMark(28), el("span", { text: "WarrantyPro" })),
       el("div", { class: "header-search" },
         el("span", { class: "search-ico" }, icon("search", 18)),
@@ -335,6 +367,11 @@ const app = {
       { label: "Insights & AI Brief", sub: "Real charts & action plan", run: () => this.navigate("/insights") },
       { label: "Reminders & Alerts", sub: "Inbox & worker check", run: () => this.navigate("/reminders") },
       { label: "Integrations & Exports", sub: "LLM ping, ICS, CSV, Resend status", run: () => this.navigate("/integrations") },
+      { label: "Service Centres", sub: "Brand centres & verified links", run: () => this.navigate("/service-centers") },
+      { label: "Book Repair", sub: "Schedule partner service request", run: () => this.navigate("/booking") },
+      { label: "Extensions", sub: "Extended warranty plans (sandbox)", run: () => this.navigate("/extensions") },
+      { label: "Community", sub: "Reviews & warranty tips (demo)", run: () => this.navigate("/community") },
+      { label: "Operations Console", sub: "MFA-protected aggregate metrics", run: () => this.navigate("/ops") },
       { label: "Household Sharing", sub: "Invites & access grants", run: () => this.navigate("/household") },
       { label: "Support Tickets", sub: "Help & issue tracking", run: () => this.navigate("/help/tickets") },
       { label: "Ask WarrantyPro AI", sub: "Open source-grounded assistant", run: () => this.openAiDrawer() },

@@ -65,6 +65,7 @@ const ICON_PATHS = {
   arrowLeft: [["path", { d: "M19 12H5M12 19l-7-7 7-7" }]],
   barChart: [["path", { d: "M18 20V10M12 20V4M6 20v-6" }]],
   check: [["path", { d: "M20 6L9 17l-5-5" }]],
+  menu: [["path", { d: "M4 6h16M4 12h16M4 18h16" }]],
 };
 
 export function icon(name, size = 20) {

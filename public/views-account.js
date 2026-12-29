@@ -481,15 +481,35 @@ export async function renderOps(app) {
   clear(wrap);
   if (!res.ok) {
     const enrolled = Boolean(app.user?.mfaEnabled);
-    wrap.appendChild(el("div", { class: "callout callout-warn stack" },
-      el("strong", { text: "Operations access restricted (MFA protected)" }),
-      el("span", { text: res.data.error || "Operator + MFA verification required." }),
-      el("div", { class: "row" },
-        enrolled
-          ? el("button", { type: "button", class: "btn btn-primary btn-sm", text: "Verify 6-digit MFA code", onClick: () => app.navigate("/mfa?next=/ops") })
-          : el("button", { type: "button", class: "btn btn-primary btn-sm", text: "Set up TOTP MFA in Settings", onClick: () => app.navigate("/settings") })
+    const isOp = Boolean(app.user?.isOperator);
+    wrap.append(
+      el("div", { class: "page-head" },
+        el("div", {},
+          el("h1", { class: "page-title", text: "Operations Console" }),
+          el("p", { class: "page-sub", text: "Restricted aggregate telemetry for founders & operators (MFA protected)." })
+        )
+      ),
+      el("div", { class: "callout callout-warn stack" },
+        el("strong", { text: "Operations access restricted (MFA protected)" }),
+        el("span", { text: res.data.error || "Operator + MFA verification required." }),
+        !isOp ? el("span", { class: "text-sm", text: "For security, the public demo account is kept non-operator in production so nobody can inspect other users' support tickets. On your own deployment, add your founder email to OPS_ALLOWED_EMAILS and enroll TOTP MFA in Settings." }) : null,
+        el("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
+          enrolled
+            ? el("button", { type: "button", class: "btn btn-primary btn-sm", text: "Verify 6-digit MFA code", onClick: () => app.navigate("/mfa?next=/ops") })
+            : el("button", { type: "button", class: "btn btn-primary btn-sm", text: "Set up TOTP MFA in Settings", onClick: () => app.navigate("/settings") }),
+          el("button", { type: "button", class: "btn btn-secondary btn-sm", text: "Open Integrations", onClick: () => app.navigate("/integrations") })
+        )
+      ),
+      el("div", { class: "card mt-3" },
+        el("div", { class: "card-head" }, el("h2", { class: "card-title", text: "Metrics monitored (aggregate only)" })),
+        el("div", { class: "card-body kv-grid" },
+          el("div", { class: "kv-box" }, el("div", { class: "kv-label", text: "Activation" }), el("div", { class: "kv-val", text: "Sign-ups, 1st & 2nd product rates" })),
+          el("div", { class: "kv-box" }, el("div", { class: "kv-label", text: "Scanning" }), el("div", { class: "kv-val", text: "Scans reviewed & field corrections" })),
+          el("div", { class: "kv-box" }, el("div", { class: "kv-label", text: "Reminders" }), el("div", { class: "kv-val", text: "Delivered, accepted & failed rates" })),
+          el("div", { class: "kv-box" }, el("div", { class: "kv-label", text: "AI & Support" }), el("div", { class: "kv-val", text: "Est. LLM cost, unresolved tickets, DB rows" }))
+        )
       )
-    ));
+    );
     return wrap;
   }
   const d = res.data;
