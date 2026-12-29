@@ -20,3 +20,5 @@ services:
         value: "false"
       - key: EMAIL_ENABLED
         value: "false"
+      - key: ENABLE_DEMO_ACCOUNT
+        value: "true"

@@ -154,6 +154,7 @@ public final class HttpServerApp {
                     "partnersEnabled", config.partnersEnabled,
                     "communityEnabled", config.communityEnabled,
                     "publicPricingEnabled", config.publicPricingEnabled,
+                    "demoLoginEnabled", config.enableDemoAccount,
                     "supportContactEmail", config.supportContactEmail.isBlank() ? null : config.supportContactEmail
             ));
             return;

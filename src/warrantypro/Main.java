@@ -28,6 +28,9 @@ public final class Main {
             }
             case "seed-demo" -> seedLocalDemo(db, auth, vault, support, config);
             case "serve" -> {
+                if (config.enableDemoAccount) {
+                    ensureDemoAccountIfMissing(db, auth, vault, support, config);
+                }
                 HttpServerApp server = new HttpServerApp(config, db, files, auth, vault, ocr, llm, email, worker, support, partners);
                 server.start();
             }
@@ -38,10 +41,23 @@ public final class Main {
         }
     }
 
+    private static void ensureDemoAccountIfMissing(SqliteDb db, AuthService auth, VaultService vault, SupportService support, AppConfig config) {
+        Map<String, Object> existing = db.queryOne("SELECT id FROM profiles WHERE email='demo@warrantypro.local';");
+        if (existing != null) return;
+        System.out.println("ENABLE_DEMO_ACCOUNT=true: seeding synthetic demo vault (non-operator in production).");
+        boolean makeOperator = !"production".equalsIgnoreCase(config.appEnv);
+        seedDemoFixtures(db, auth, vault, support, config, makeOperator);
+    }
+
     private static void seedLocalDemo(SqliteDb db, AuthService auth, VaultService vault, SupportService support, AppConfig config) {
-        if ("production".equalsIgnoreCase(config.appEnv)) {
-            throw new IllegalStateException("Refusing to seed demo data in production.");
+        if ("production".equalsIgnoreCase(config.appEnv) && !config.enableDemoAccount) {
+            throw new IllegalStateException("Refusing to seed demo data in production without ENABLE_DEMO_ACCOUNT=true.");
         }
+        boolean makeOperator = !"production".equalsIgnoreCase(config.appEnv);
+        seedDemoFixtures(db, auth, vault, support, config, makeOperator);
+    }
+
+    private static void seedDemoFixtures(SqliteDb db, AuthService auth, VaultService vault, SupportService support, AppConfig config, boolean makeOperator) {
         String demoEmail = "demo@warrantypro.local";
         String demoPass = "DemoVault!2026";
         Map<String, Object> res = auth.signup(demoEmail, demoPass, "Ananya Rao", "IN", "Asia/Kolkata");
@@ -59,10 +75,18 @@ public final class Main {
         userId = ctx.userId();
         String now = DateService.nowIso();
 
-        // Enable verified email + AI consent ONLY for this local demo account (recorded in consent_events)
-        auth.verifyEmail(String.valueOf(res.get("verificationTokenDev")));
+        // Enable verified email + AI consent ONLY for this demo account (recorded in consent_events)
+        Object verifyTok = res.get("verificationTokenDev");
+        if (verifyTok != null) {
+            auth.verifyEmail(String.valueOf(verifyTok));
+        }
         db.execTx(
-                "UPDATE profiles SET is_operator=1 WHERE id=" + SqliteDb.sqlText(userId),
+                verifyTok == null
+                        ? "UPDATE profiles SET email_verified_at=" + SqliteDb.sqlText(now) + " WHERE id=" + SqliteDb.sqlText(userId)
+                        : "SELECT 1",
+                makeOperator
+                        ? "UPDATE profiles SET is_operator=1 WHERE id=" + SqliteDb.sqlText(userId)
+                        : "UPDATE profiles SET is_operator=0 WHERE id=" + SqliteDb.sqlText(userId),
                 "UPDATE reminder_preferences SET ai_chat_consent=1, ai_extraction_consent=1, updated_at=" + SqliteDb.sqlText(now)
                         + " WHERE user_id=" + SqliteDb.sqlText(userId),
                 "INSERT INTO consent_events (id, user_id, consent_type, granted, source, created_at) VALUES ("

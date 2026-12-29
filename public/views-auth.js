@@ -34,6 +34,42 @@ export function renderLogin(app, params) {
     )
   );
 
+  const demoBox = app.meta && app.meta.demoLoginEnabled
+    ? el("div", { class: "callout callout-info stack mt-3", style: "gap:8px" },
+        el("strong", { class: "text-sm", text: "Demo account (sample data)" }),
+        el("div", { class: "text-sm" },
+          el("span", { class: "text-muted", text: "Email: " }),
+          el("code", { class: "font-mono", text: "demo@warrantypro.local" })
+        ),
+        el("div", { class: "text-sm" },
+          el("span", { class: "text-muted", text: "Password: " }),
+          el("code", { class: "font-mono", text: "DemoVault!2026" })
+        ),
+        el("div", { class: "row", style: "gap:8px;flex-wrap:wrap;margin-top:4px" },
+          el("button", {
+            type: "button",
+            class: "btn btn-secondary btn-sm",
+            text: "Fill credentials",
+            onClick: () => {
+              email.value = "demo@warrantypro.local";
+              password.value = "DemoVault!2026";
+            },
+          }),
+          el("button", {
+            type: "button",
+            class: "btn btn-primary btn-sm",
+            text: "Sign in to demo",
+            onClick: () => {
+              email.value = "demo@warrantypro.local";
+              password.value = "DemoVault!2026";
+              form.requestSubmit();
+            },
+          })
+        ),
+        el("span", { class: "text-xs text-muted", text: "Uses illustrative sample items only. Create your own account for a private empty vault." })
+      )
+    : null;
+
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     errBox.style.display = "none";
@@ -54,7 +90,8 @@ export function renderLogin(app, params) {
     app.navigate(res.data.mfaRequired ? `/mfa?next=${encodeURIComponent(next)}` : next);
   });
 
-  return authShell(app, "Sign in", "Access your private warranty vault.", form);
+  const wrapper = demoBox ? el("div", { class: "stack" }, form, demoBox) : form;
+  return authShell(app, "Sign in", "Access your private warranty vault.", wrapper);
 }
 
 export function renderSignup(app, params) {

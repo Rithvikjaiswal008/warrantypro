@@ -73,6 +73,7 @@ public final class AppConfig {
     public final boolean partnerSandboxMode;
     public final boolean communityEnabled;
     public final boolean publicPricingEnabled;
+    public final boolean enableDemoAccount;
     public final Set<String> opsAllowedEmails;
 
     private AppConfig(Map<String, String> env) {
@@ -139,6 +140,7 @@ public final class AppConfig {
         this.partnerSandboxMode = getBool(env, "PARTNER_SANDBOX_MODE", true);
         this.communityEnabled = getBool(env, "COMMUNITY_ENABLED", false);
         this.publicPricingEnabled = getBool(env, "PUBLIC_PRICING_ENABLED", false);
+        this.enableDemoAccount = getBool(env, "ENABLE_DEMO_ACCOUNT", false);
 
         Set<String> ops = new HashSet<>();
         for (String s : get(env, "OPS_ALLOWED_EMAILS", "").split(",")) {
