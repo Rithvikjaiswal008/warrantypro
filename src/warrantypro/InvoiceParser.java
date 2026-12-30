@@ -28,7 +28,7 @@ public final class InvoiceParser {
     private static final Pattern DURATION_MO = Pattern.compile("(?i)(?:warranty|coverage)?\\s*[:\\-]?\\s*(\\d{1,3})\\s*(?:months?|mos?\\b)");
     private static final Pattern DURATION_YR = Pattern.compile("(?i)(?:warranty|coverage)?\\s*[:\\-]?\\s*(\\d{1,2})\\s*(?:years?|yrs?\\b)");
     private static final Pattern MODEL_RX = Pattern.compile("(?i)(?:model(?:\\s*no\\.?)?)\\s*[:\\-#]?\\s*([A-Z0-9][A-Z0-9\\-/]{2,24})");
-    private static final Pattern SERIAL_RX = Pattern.compile("(?i)(?:serial(?:\\s*no\\.?)?|S/N|SN|IMEI)\\s*[:\\-#]?\\s*([A-Z0-9][A-Z0-9\\-]{4,28})");
+    private static final Pattern SERIAL_RX = Pattern.compile("(?i)\\b(?:serial(?:\\s*no\\.?)?|S/N|SN|IMEI)\\b\\s*[:\\-#]?\\s*([A-Z0-9][A-Z0-9\\-]{4,28})");
     private static final Pattern PRICE_RX = Pattern.compile("(?i)(?:Rs\\.?|INR|₹)\\s*([0-9][0-9,]*(?:\\.\\d{1,2})?)");
     private static final Pattern RETAILER_RX = Pattern.compile("(?i)(?:sold\\s*by|retailer|store|seller|merchant)\\s*[:\\-]\\s*([^\\n]{3,60})");
     private static final Pattern ITEM_LINE_RX = Pattern.compile("(?i)(?:^|\\n)\\s*(?:item\\s*\\d*[:\\-.]?|\\d+[.)])\\s*([^\\n]{4,90})");
@@ -323,6 +323,7 @@ public final class InvoiceParser {
     private static String inferCategory(String text) {
         if (text == null) return "Other";
         String l = text.toLowerCase(Locale.ROOT);
+        if (l.contains("headphone") || l.contains("earphone") || l.contains("earbud") || l.contains("wh-1000") || l.contains("airpods") || l.contains("soundbar") || l.contains("speaker")) return "Audio";
         if (l.contains("phone") || l.contains("galaxy s") || l.contains("iphone") || l.contains("mobile") || l.contains("pixel")) return "Mobile";
         if (l.contains("tv") || l.contains("oled") || l.contains("television") || l.contains("bravia")) return "TV";
         if (l.contains("laptop") || l.contains("xps") || l.contains("macbook") || l.contains("thinkpad") || l.contains("notebook")) return "Laptop";
@@ -331,7 +332,6 @@ public final class InvoiceParser {
         if (l.contains("air conditioner") || l.matches(".*\\bac\\b.*") || l.contains("split ac")) return "AC";
         if (l.contains("tab") || l.contains("ipad") || l.contains("tablet")) return "Tablet";
         if (l.contains("camera") || l.contains("dslr")) return "Camera";
-        if (l.contains("headphone") || l.contains("earbud") || l.contains("wh-1000") || l.contains("airpods")) return "Audio";
         return "Other";
     }
 
