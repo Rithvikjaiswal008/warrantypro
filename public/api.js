@@ -4,7 +4,20 @@ export function setCsrfToken(tok) {
   csrfToken = tok || null;
 }
 
-export async function api(path, opts = {}) {
+async function resyncCsrfToken() {
+  try {
+    const r = await fetch("/api/auth/me", { method: "GET", credentials: "same-origin" });
+    if (!r.ok) return false;
+    const d = await r.json();
+    if (d && d.ok && d.csrfToken) {
+      csrfToken = d.csrfToken;
+      return true;
+    }
+  } catch {}
+  return false;
+}
+
+export async function api(path, opts = {}, _retriedCsrf = false) {
   const method = (opts.method || "GET").toUpperCase();
   const headers = { ...(opts.headers || {}) };
   if (csrfToken && method !== "GET" && method !== "HEAD") {
@@ -29,6 +42,9 @@ export async function api(path, opts = {}) {
   const ct = resp.headers.get("Content-Type") || "";
   if (ct.includes("application/json")) {
     const data = await resp.json();
+    if (resp.status === 403 && !_retriedCsrf && typeof data?.error === "string" && data.error.includes("CSRF") && path !== "/api/auth/me") {
+      if (await resyncCsrfToken()) return api(path, opts, true);
+    }
     if (!resp.ok && !data.error) data.error = `Request failed (${resp.status})`;
     return { status: resp.status, ok: resp.ok && data.ok !== false, data };
   }
@@ -42,7 +58,7 @@ export async function api(path, opts = {}) {
   return { status: resp.status, ok: resp.ok, data: text };
 }
 
-export async function uploadRaw(path, file, extraHeaders = {}) {
+export async function uploadRaw(path, file, extraHeaders = {}, _retriedCsrf = false) {
   const headers = {
     "X-Filename": encodeURIComponent(file.name || "invoice"),
     ...extraHeaders,
@@ -62,6 +78,9 @@ export async function uploadRaw(path, file, extraHeaders = {}) {
   const ct = resp.headers.get("Content-Type") || "";
   if (ct.includes("application/json")) {
     const data = await resp.json();
+    if (resp.status === 403 && !_retriedCsrf && typeof data?.error === "string" && data.error.includes("CSRF")) {
+      if (await resyncCsrfToken()) return uploadRaw(path, file, extraHeaders, true);
+    }
     if (!resp.ok && !data.error) data.error = `Upload failed (${resp.status})`;
     return { status: resp.status, ok: resp.ok && data.ok !== false, data };
   }
