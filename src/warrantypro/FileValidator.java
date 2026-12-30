@@ -51,7 +51,7 @@ public final class FileValidator {
         String mime = detectMagicMime(data);
         if (mime == null) {
             return new ValidationResult(false, "application/octet-stream", sha256, null, "rejected",
-                    "Unsupported file type. Upload a valid JPG, PNG, or PDF file (signature mismatch rejected).");
+                    "Unsupported file type. Upload a valid JPG, PNG, WEBP, or PDF file (signature mismatch rejected).");
         }
 
         // Cross-check extension matches content to avoid disguised executables
@@ -85,6 +85,8 @@ public final class FileValidator {
             return new ValidationResult(false, mime, sha256, null, "rejected", "PNG image is truncated.");
         } else if ("image/jpeg".equals(mime) && data.length < 16) {
             return new ValidationResult(false, mime, sha256, null, "rejected", "JPEG image is truncated.");
+        } else if ("image/webp".equals(mime) && data.length < 16) {
+            return new ValidationResult(false, mime, sha256, null, "rejected", "WEBP image is truncated.");
         }
 
         return new ValidationResult(true, mime, sha256, pageCount, "clean", notes);
@@ -102,6 +104,11 @@ public final class FileValidator {
         if (data.length >= 3
                 && (data[0] & 0xFF) == 0xFF && (data[1] & 0xFF) == 0xD8 && (data[2] & 0xFF) == 0xFF) {
             return "image/jpeg";
+        }
+        if (data.length >= 12
+                && data[0] == 'R' && data[1] == 'I' && data[2] == 'F' && data[3] == 'F'
+                && data[8] == 'W' && data[9] == 'E' && data[10] == 'B' && data[11] == 'P') {
+            return "image/webp";
         }
         return null;
     }

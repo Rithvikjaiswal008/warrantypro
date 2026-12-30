@@ -929,6 +929,8 @@ public final class HttpServerApp {
         if (path.contains("..")) { sendText(ex, 400, "text/plain", "Bad request"); return; }
 
         // Serve actual static files (css, js, svg, png, ico, etc.)
+        String reqMethod = ex.getRequestMethod();
+        boolean isHead = "HEAD".equalsIgnoreCase(reqMethod);
         if (!"/".equals(path) && path.contains(".")) {
             Path target = publicRoot.resolve(path.substring(1)).normalize();
             if (target.startsWith(publicRoot) && Files.isRegularFile(target)) {
@@ -936,8 +938,13 @@ public final class HttpServerApp {
                 String mime = guessMime(target.toString());
                 ex.getResponseHeaders().set("Content-Type", mime);
                 ex.getResponseHeaders().set("Cache-Control", "public, max-age=300");
-                ex.sendResponseHeaders(200, bytes.length);
-                ex.getResponseBody().write(bytes);
+                if (isHead) {
+                    ex.getResponseHeaders().set("Content-Length", String.valueOf(bytes.length));
+                    ex.sendResponseHeaders(200, -1);
+                } else {
+                    ex.sendResponseHeaders(200, bytes.length);
+                    ex.getResponseBody().write(bytes);
+                }
                 return;
             }
             sendText(ex, 404, "text/plain", "Not found");
@@ -951,8 +958,13 @@ public final class HttpServerApp {
         byte[] html = Files.readAllBytes(index);
         ex.getResponseHeaders().set("Content-Type", "text/html; charset=utf-8");
         ex.getResponseHeaders().set("Cache-Control", "no-store");
-        ex.sendResponseHeaders(200, html.length);
-        ex.getResponseBody().write(html);
+        if (isHead) {
+            ex.getResponseHeaders().set("Content-Length", String.valueOf(html.length));
+            ex.sendResponseHeaders(200, -1);
+        } else {
+            ex.sendResponseHeaders(200, html.length);
+            ex.getResponseBody().write(html);
+        }
     }
 
     private void addSecurityHeaders(HttpExchange ex, String path) {

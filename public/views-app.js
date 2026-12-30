@@ -272,7 +272,7 @@ export async function renderProductForm(app, productId = null) {
   const covSummary = el("textarea", { id: "pf-cov", class: "textarea", placeholder: "Optional: paste exact warranty coverage clauses (e.g. manufacturing defects only)." }, w.coverage_summary || "");
   const exclusions = el("textarea", { id: "pf-exc", class: "textarea", placeholder: "Optional: exclusions (e.g. physical/liquid damage excluded)." }, w.exclusions || "");
   const notes = el("textarea", { id: "pf-notes", class: "textarea", placeholder: "Store notes, invoice number, etc." }, existing?.notes || "");
-  const docFile = el("input", { id: "pf-file", type: "file", accept: ".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf", class: "input" });
+  const docFile = el("input", { id: "pf-file", type: "file", accept: ".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf", class: "input" });
   const errBox = el("div", { class: "callout callout-danger", role: "alert", style: "display:none" });
   const submitBtn = el("button", { type: "submit", class: "btn btn-primary", text: existing ? "Save changes" : "Save product" });
 
@@ -319,7 +319,7 @@ export async function renderProductForm(app, productId = null) {
       fieldGroup({ id: "pf-cov", label: "Warranty coverage terms", control: covSummary }),
       fieldGroup({ id: "pf-exc", label: "Warranty exclusions", control: exclusions }),
       fieldGroup({ id: "pf-notes", label: "Notes", control: notes }),
-      !existing ? fieldGroup({ id: "pf-file", label: "Proof of purchase (optional)", hint: "JPG, PNG, or PDF up to 20 MB.", control: docFile }) : null,
+      !existing ? fieldGroup({ id: "pf-file", label: "Proof of purchase (optional)", hint: "JPG, PNG, WEBP, or PDF up to 20 MB. Auto-extracts fields if Product name & Brand are empty.", control: docFile }) : null,
       el("div", { class: "row" },
         submitBtn,
         el("button", { type: "button", class: "btn btn-secondary", text: "Cancel", onClick: () => app.navigate(existing ? `/products/${existing.id}` : "/products") })
@@ -408,7 +408,7 @@ export async function renderProductForm(app, productId = null) {
       style: "min-height:110px",
       placeholder: "Paste invoice text, order email, or warranty card notes (e.g. \"Reliance Digital · Invoice Date: 2026-06-15 · Bosch Front Load Washer WAB2026 · Rs. 34,990 · Warranty: 24 months · Physical damage excluded\")…",
     });
-    const afFile = el("input", { id: "af-file", type: "file", accept: ".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf", class: "input" });
+    const afFile = el("input", { id: "af-file", type: "file", accept: ".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf", class: "input" });
     const afStatus = el("div", { class: "stack" });
     const afBtn = el("button", { type: "button", class: "btn btn-primary btn-sm" }, icon("scanLine", 18), "AI Autofill fields");
 
@@ -514,14 +514,27 @@ export async function renderProductForm(app, productId = null) {
       showAutofillResult(res.data || {});
     });
 
+    // If user picks a file in "Proof of purchase" directly while Name & Brand are empty, auto-run extraction too!
+    docFile.addEventListener("change", async () => {
+      const file = docFile.files?.[0];
+      if (!file) return;
+      if (name.value.trim() || brand.value.trim()) return;
+      afBtn.disabled = true;
+      clear(afStatus);
+      afStatus.appendChild(el("div", { class: "callout callout-info", style: "margin:0", text: `Reading ${file.name} and extracting fields…` }));
+      const res = await uploadRaw("/api/ai/autofill-file", file, { "X-Allow-AI": "true" });
+      afBtn.disabled = false;
+      showAutofillResult(res.data || {});
+    });
+
     autofillPanel = el("section", { class: "card", "aria-label": "AI Autofill" },
       el("div", { class: "card-head" },
         el("h2", { class: "card-title" }, icon("scanLine", 20), "AI Autofill from Bill or Text"),
         el("span", { class: `badge ${app.meta?.aiConfigured ? "badge-info" : "badge-neutral"}`, text: app.meta?.aiConfigured ? "Live AI enabled" : "Parser mode" })
       ),
       el("div", { class: "card-body stack" },
-        el("p", { class: "text-sm text-muted", text: "Upload a PDF/JPG/PNG bill OR paste receipt/email text below to auto-fill every field. Uploaded files are kept attached to your product when you save." }),
-        fieldGroup({ id: "af-file", label: "Upload bill / invoice (auto-triggers autofill for selectable PDFs)", hint: "JPG, PNG, or PDF up to 20 MB.", control: afFile }),
+        el("p", { class: "text-sm text-muted", text: "Upload a PDF, JPG, PNG, or WEBP bill OR paste receipt/email text below to auto-fill every field. Uploaded files are kept attached to your product when you save." }),
+        fieldGroup({ id: "af-file", label: "Upload bill / invoice (auto-extracts PDF, JPG, PNG & WEBP)", hint: "JPG, PNG, WEBP, or PDF up to 20 MB.", control: afFile }),
         fieldGroup({ id: "af-text", label: "Or paste bill / receipt / warranty email text", control: afText }),
         el("div", { class: "row" },
           afBtn,
@@ -1106,13 +1119,13 @@ function buildSharingTab(app, p) {
 
 // ---- Scan Invoice Workflow ----
 export function renderScanPage(app) {
-  const fileInput = el("input", { id: "scan-file", type: "file", accept: ".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf", capture: "environment", class: "sr-only" });
+  const fileInput = el("input", { id: "scan-file", type: "file", accept: ".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf", capture: "environment", class: "sr-only" });
   const allowAiCb = el("input", { type: "checkbox", checked: Boolean(app.user?.preferences?.aiExtractionConsent), disabled: !app.user?.preferences?.aiExtractionConsent || !app.meta?.aiConfigured });
   const statusArea = el("div", { class: "stack mt-3" });
   const drop = el("label", { for: "scan-file", class: "dropzone" },
     icon("scanLine", 32),
     el("strong", { text: "Drop an invoice here or click to choose" }),
-    el("span", { class: "text-sm text-muted", text: "JPG, PNG, or PDF up to 20 MB. Files are validated and stored privately." }),
+    el("span", { class: "text-sm text-muted", text: "JPG, PNG, WEBP, or PDF up to 20 MB. Files are validated and stored privately." }),
     el("span", { class: "btn btn-secondary btn-sm", text: "Choose file / camera" })
   );
 
@@ -1148,9 +1161,13 @@ export function renderScanPage(app) {
 
     if (job.status === "ocr_unavailable" || job.status === "failed") {
       statusArea.appendChild(el("div", { class: "callout callout-warn stack" },
-        el("strong", { text: job.status === "ocr_unavailable" ? "OCR engine not installed on this server" : "Could not extract text" }),
+        el("strong", { text: job.status === "ocr_unavailable" ? "OCR engine not installed on this server" : "Could not extract structured fields" }),
         el("p", { text: job.error_message || "Your file is saved safely." }),
-        el("div", { class: "row" },
+        job.raw_text_extracted ? el("details", { open: true, class: "mt-1" },
+          el("summary", { class: "text-sm", style: "cursor:pointer;font-weight:600", text: "Text extracted from document (copy into manual entry)" }),
+          el("pre", { class: "evidence-box font-mono", style: "white-space:pre-wrap;margin-top:6px;max-height:220px;overflow:auto", text: job.raw_text_extracted })
+        ) : null,
+        el("div", { class: "row", style: "gap:8px;flex-wrap:wrap" },
           el("a", { href: `/api/documents/${job.document_id}?inline=true`, target: "_blank", rel: "noopener", class: "btn btn-secondary btn-sm", text: "View saved file" }),
           el("button", { type: "button", class: "btn btn-primary btn-sm", text: "Enter details manually", onClick: () => app.navigate("/products/new") })
         )

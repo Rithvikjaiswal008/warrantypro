@@ -65,32 +65,38 @@ public final class OcrService {
 
         try {
             if ("application/pdf".equals(mime)) {
-                pages = PdfTextExtractor.extract(bytes);
-                if (!pages.isEmpty()) {
-                    engine = "pdf_text";
-                } else if (config.isTesseractAvailable() && !config.ocrPdftoppmPath.isBlank()) {
+                if (config.isPdftotextAvailable()) {
+                    pages = runPdftotextOnPdf(bytes);
+                    if (!pages.isEmpty()) engine = "pdftotext";
+                }
+                if (pages.isEmpty()) {
+                    pages = PdfTextExtractor.extract(bytes);
+                    if (!pages.isEmpty()) engine = "pdf_text";
+                }
+                if (pages.isEmpty() && config.isTesseractAvailable() && !config.ocrPdftoppmPath.isBlank()) {
                     pages = runTesseractOnPdf(bytes);
                     engine = pages.isEmpty() ? "none" : "tesseract_pdf";
-                } else if (config.isVisionOcrAvailable()) {
+                } else if (pages.isEmpty() && config.isVisionOcrAvailable()) {
                     pages = runVisionOcr(bytes, ".pdf");
                     engine = pages.isEmpty() ? "none" : "apple_vision_pdf";
-                } else {
+                } else if (pages.isEmpty()) {
                     status = "ocr_unavailable";
                     errorMsg = "This PDF appears to be scanned/image-only and no OCR engine is available on this server. Your file is saved safely — enter the product details manually.";
                 }
             } else {
-                // Image (JPG / PNG)
+                // Image (JPG / PNG / WEBP)
+                String ext = "image/png".equals(mime) ? ".png" : ("image/webp".equals(mime) ? ".webp" : ".jpg");
                 if (config.isTesseractAvailable()) {
-                    String text = runTesseractOnImage(bytes, "image/png".equals(mime) ? ".png" : ".jpg");
+                    String text = runTesseractOnImage(bytes, ext);
                     if (!text.isBlank()) {
                         pages = List.of(new PdfTextExtractor.PageText(1, text));
                         engine = "tesseract_image";
                     } else {
                         status = "failed";
-                        errorMsg = "OCR ran but could not read clear text from this image. Save the file and enter details manually.";
+                        errorMsg = "OCR ran but could not read clear text from this image. Try a sharper, well-lit photo or enter details manually.";
                     }
                 } else if (config.isVisionOcrAvailable()) {
-                    pages = runVisionOcr(bytes, "image/png".equals(mime) ? ".png" : ".jpg");
+                    pages = runVisionOcr(bytes, ext);
                     if (!pages.isEmpty()) {
                         engine = "apple_vision_image";
                     } else {
@@ -103,6 +109,7 @@ public final class OcrService {
                 }
             }
         } catch (Exception e) {
+            System.err.println("[ocr] scan failed mime=" + mime + " err=" + SecurityUtil.redactPii(e.getClass().getSimpleName() + ": " + e.getMessage()));
             status = "failed";
             errorMsg = "Could not extract text from this document. Your file is still saved — enter details manually.";
         }
@@ -342,6 +349,10 @@ public final class OcrService {
     public OcrExtractOutput extractImageOrPdfText(byte[] bytes, String mime) {
         try {
             if ("application/pdf".equals(mime)) {
+                if (config.isPdftotextAvailable()) {
+                    List<PdfTextExtractor.PageText> pop = runPdftotextOnPdf(bytes);
+                    if (!pop.isEmpty()) return new OcrExtractOutput("pdftotext", pop, null);
+                }
                 List<PdfTextExtractor.PageText> sel = PdfTextExtractor.extract(bytes);
                 if (!sel.isEmpty()) return new OcrExtractOutput("pdf_text", sel, null);
                 if (config.isTesseractAvailable() && !config.ocrPdftoppmPath.isBlank()) {
@@ -354,7 +365,7 @@ public final class OcrService {
                 }
                 return new OcrExtractOutput("none", List.of(), "No OCR engine available for scanned PDFs.");
             }
-            String ext = "image/png".equals(mime) ? ".png" : ".jpg";
+            String ext = "image/png".equals(mime) ? ".png" : ("image/webp".equals(mime) ? ".webp" : ".jpg");
             if (config.isTesseractAvailable()) {
                 String txt = runTesseractOnImage(bytes, ext);
                 return new OcrExtractOutput("tesseract_image", txt.isBlank() ? List.of() : List.of(new PdfTextExtractor.PageText(1, txt)),
@@ -366,6 +377,7 @@ public final class OcrService {
             }
             return new OcrExtractOutput("none", List.of(), "No image OCR engine available on this server.");
         } catch (Exception e) {
+            System.err.println("[ocr] extractImageOrPdfText failed mime=" + mime + " err=" + SecurityUtil.redactPii(e.getClass().getSimpleName() + ": " + e.getMessage()));
             return new OcrExtractOutput("error", List.of(), "OCR failed: " + SecurityUtil.redactPii(e.getMessage()));
         }
     }
@@ -400,15 +412,89 @@ public final class OcrService {
         }
     }
 
+    private List<PdfTextExtractor.PageText> runPdftotextOnPdf(byte[] pdfBytes) {
+        Path tmp = null;
+        Path errFile = null;
+        try {
+            tmp = Files.createTempFile("wp-pdftotext-", ".pdf");
+            errFile = Files.createTempFile("wp-pdftotext-err-", ".txt");
+            Files.write(tmp, pdfBytes);
+            ProcessBuilder pb = new ProcessBuilder(config.ocrPdftotextPath, "-layout", "-enc", "UTF-8", tmp.toString(), "-");
+            pb.redirectError(errFile.toFile());
+            Process proc = pb.start();
+            byte[] outBytes = proc.getInputStream().readAllBytes();
+            boolean finished = proc.waitFor(config.ocrTimeoutMs, TimeUnit.MILLISECONDS);
+            if (!finished) {
+                proc.destroyForcibly();
+                System.err.println("[ocr] pdftotext timeout");
+                return List.of();
+            }
+            int code = proc.exitValue();
+            if (code != 0) {
+                String errTxt = Files.readString(errFile).trim();
+                System.err.println("[ocr] pdftotext exit=" + code + " err=" + SecurityUtil.redactPii(errTxt));
+                return List.of();
+            }
+            String full = new String(outBytes, java.nio.charset.StandardCharsets.UTF_8);
+            String[] rawPages = full.split("\f");
+            List<PdfTextExtractor.PageText> pages = new ArrayList<>();
+            int pNum = 1;
+            for (String p : rawPages) {
+                String t = p.trim();
+                if (t.length() >= 8) {
+                    pages.add(new PdfTextExtractor.PageText(pNum, t));
+                }
+                pNum++;
+            }
+            if (pages.isEmpty() && full.trim().length() >= 8) {
+                pages.add(new PdfTextExtractor.PageText(1, full.trim()));
+            }
+            return pages;
+        } catch (Exception e) {
+            System.err.println("[ocr] pdftotext error: " + SecurityUtil.redactPii(e.getClass().getSimpleName() + ": " + e.getMessage()));
+            return List.of();
+        } finally {
+            try { if (tmp != null) Files.deleteIfExists(tmp); } catch (IOException ignored) {}
+            try { if (errFile != null) Files.deleteIfExists(errFile); } catch (IOException ignored) {}
+        }
+    }
+
+    private String runTesseractPass(Path img, String psm) throws Exception {
+        Path errFile = Files.createTempFile("wp-tess-err-", ".txt");
+        try {
+            ProcessBuilder pb = new ProcessBuilder(config.ocrTesseractPath, img.toString(), "stdout", "-l", "eng", "--oem", "1", "--psm", psm);
+            pb.redirectError(errFile.toFile());
+            Process proc = pb.start();
+            byte[] outBytes = proc.getInputStream().readAllBytes();
+            boolean finished = proc.waitFor(config.ocrTimeoutMs, TimeUnit.MILLISECONDS);
+            if (!finished) { proc.destroyForcibly(); throw new IllegalStateException("OCR timeout"); }
+            int code = proc.exitValue();
+            if (code != 0) {
+                String errTxt = Files.readString(errFile).trim();
+                System.err.println("[ocr] tesseract psm=" + psm + " exit=" + code + " err=" + SecurityUtil.redactPii(errTxt));
+                return "";
+            }
+            return new String(outBytes, java.nio.charset.StandardCharsets.UTF_8).trim();
+        } finally {
+            try { Files.deleteIfExists(errFile); } catch (IOException ignored) {}
+        }
+    }
+
     private String runTesseractOnImage(byte[] imageBytes, String ext) throws Exception {
         Path tmp = Files.createTempFile("wp-ocr-", ext);
         try {
             Files.write(tmp, imageBytes);
-            ProcessBuilder pb = new ProcessBuilder(config.ocrTesseractPath, tmp.toString(), "stdout", "--oem", "1");
-            Process proc = pb.start();
-            boolean finished = proc.waitFor(config.ocrTimeoutMs, TimeUnit.MILLISECONDS);
-            if (!finished) { proc.destroyForcibly(); throw new IllegalStateException("OCR timeout"); }
-            return new String(proc.getInputStream().readAllBytes()).trim();
+            String best = runTesseractPass(tmp, "3");
+            if (best.length() < 25) {
+                String p6 = runTesseractPass(tmp, "6");
+                if (p6.length() > best.length()) best = p6;
+            }
+            if (best.length() < 25) {
+                String p11 = runTesseractPass(tmp, "11");
+                if (p11.length() > best.length()) best = p11;
+            }
+            System.out.println("[ocr] tesseract ext=" + ext + " chars=" + best.length());
+            return best;
         } finally {
             Files.deleteIfExists(tmp);
         }
@@ -416,11 +502,18 @@ public final class OcrService {
 
     private List<PdfTextExtractor.PageText> runTesseractOnPdf(byte[] pdfBytes) throws Exception {
         Path dir = Files.createTempDirectory("wp-pdfocr-");
+        Path errFile = dir.resolve("pdftoppm-err.txt");
         try {
             Path pdf = dir.resolve("in.pdf");
             Files.write(pdf, pdfBytes);
-            Process p = new ProcessBuilder(config.ocrPdftoppmPath, "-png", "-r", "150", pdf.toString(), dir.resolve("page").toString()).start();
+            ProcessBuilder pb = new ProcessBuilder(config.ocrPdftoppmPath, "-png", "-r", "220", "-f", "1", "-l", "5", pdf.toString(), dir.resolve("page").toString());
+            pb.redirectError(errFile.toFile());
+            Process p = pb.start();
             if (!p.waitFor(config.ocrTimeoutMs, TimeUnit.MILLISECONDS)) { p.destroyForcibly(); return List.of(); }
+            if (p.exitValue() != 0) {
+                String errTxt = Files.exists(errFile) ? Files.readString(errFile).trim() : "";
+                System.err.println("[ocr] pdftoppm exit=" + p.exitValue() + " err=" + SecurityUtil.redactPii(errTxt));
+            }
             List<Path> pngs;
             try (var s = Files.list(dir)) {
                 pngs = s.filter(x -> x.toString().endsWith(".png")).sorted().toList();

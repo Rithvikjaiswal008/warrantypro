@@ -40,6 +40,7 @@ public final class AppConfig {
     // OCR
     public final String ocrTesseractPath;
     public final String ocrPdftoppmPath;
+    public final String ocrPdftotextPath;
     public final String ocrVisionScriptPath;
     public final boolean ocrEnabled;
     public final int ocrTimeoutMs;
@@ -111,6 +112,7 @@ public final class AppConfig {
 
         this.ocrTesseractPath = detectBinary(get(env, "OCR_TESSERACT_PATH", ""), "tesseract");
         this.ocrPdftoppmPath = detectBinary(get(env, "OCR_PDFTOPPM_PATH", ""), "pdftoppm");
+        this.ocrPdftotextPath = detectBinary(get(env, "OCR_PDFTOTEXT_PATH", ""), "pdftotext");
         this.ocrVisionScriptPath = detectVisionScript();
         this.ocrEnabled = getBool(env, "OCR_ENABLED", true);
         this.ocrTimeoutMs = getInt(env, "OCR_TIMEOUT_MS", 60000);
@@ -160,6 +162,10 @@ public final class AppConfig {
 
     public boolean isTesseractAvailable() {
         return ocrEnabled && !ocrTesseractPath.isBlank() && Files.isExecutable(Path.of(ocrTesseractPath));
+    }
+
+    public boolean isPdftotextAvailable() {
+        return ocrEnabled && !ocrPdftotextPath.isBlank() && Files.isExecutable(Path.of(ocrPdftotextPath));
     }
 
     public boolean isVisionOcrAvailable() {
